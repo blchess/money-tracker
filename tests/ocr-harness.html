@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>OCR harness (fake data)</title>
+<input type="file" id="f" multiple>
+<pre id="out">ready</pre>
+<script type="module">
+import { ocrImage } from '../js/ocr.js';
+window.runOCR = async () => {
+  const files = [...document.getElementById('f').files];
+  const res = []; let carry = null;
+  for (const file of files) {
+    const t0 = performance.now();
+    const r = await ocrImage(file, { today: '2026-11-22', carryDate: carry });
+    carry = r.lastDate;
+    res.push({ name: file.name, ms: Math.round(performance.now() - t0), headers: r.headers, rows: r.rows.map(x => ({ date: x.date, desc: x.desc, amount: x.amount, foreign: x.foreign, at: x.amountText + ' / ' + x.amountText2, flags: x.flags, conf: x.conf })) });
+  }
+  document.getElementById('out').textContent = JSON.stringify(res, null, 1);
+  return res;
+};
+</script>

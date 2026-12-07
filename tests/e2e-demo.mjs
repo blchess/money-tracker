@@ -1,0 +1,21 @@
+// Demo data run (fake) — screenshots of the main screens.
+import { chromium } from 'playwright';
+const shots = process.argv[2];
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: process.env.DARK ? 'dark' : 'light' });
+const p = await ctx.newPage(); const errors = [];
+p.on('pageerror', e => errors.push(e.message));
+p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+await p.goto('http://127.0.0.1:8765/');
+await p.evaluate(async () => { const { S, save } = await import('/js/core.js'); S.meta.fakeToday = '2026-11-22'; await save.meta(); });
+await p.reload(); await p.waitForSelector('.tabbar');
+await p.click('[data-route=more]'); await p.click('[data-go=backup]'); await p.click('#demo'); await p.waitForTimeout(800);
+await p.screenshot({ path: `${shots}/d1-home.png` });
+await p.click('[data-route=plan]'); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/d2-plan.png` });
+await p.evaluate(() => window.scrollTo(0, 820)); await p.waitForTimeout(200); await p.screenshot({ path: `${shots}/d3-plan2.png` });
+await p.click('.seg [data-m=month]'); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/d4-plan-month.png` });
+await p.click('[data-route=more]'); await p.click('[data-go=recurring]'); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/d5-recurring.png` });
+await p.click('[data-route=more]'); await p.click('[data-go=categories]'); await p.click('[data-c=insurance]'); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/d6-cat.png` });
+const st = await p.evaluate(async () => { const { S } = await import('/js/core.js'); return { n: S.txns.length, pairs: S.txns.filter(t => t.pairId).length, unc: S.txns.filter(t => !t.categoryId).length, rules: Object.keys(S.rules).length }; });
+console.log(st, 'errors:', errors.filter(e => !/Estimating/.test(e)));
+await b.close();

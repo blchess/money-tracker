@@ -1,0 +1,22 @@
+// Backup export → erase → restore round trip (fake demo data).
+import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, acceptDownloads: true });
+const p = await ctx.newPage(); const errors = [];
+p.on('pageerror', e => errors.push(e.message));
+await p.goto('http://127.0.0.1:8765/'); await p.waitForSelector('.tabbar');
+await p.click('[data-route=more]'); await p.click('[data-go=backup]'); await p.click('#demo'); await p.waitForTimeout(600);
+const count = () => p.evaluate(async () => (await import('/js/core.js')).S.txns.length);
+const before = await count();
+await p.click('[data-route=more]'); await p.click('[data-go=backup]');
+const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#exp')]);
+const path = '/tmp/claude-0/backup-test.json'; await dl.saveAs(path);
+const data = JSON.parse(readFileSync(path, 'utf8'));
+await p.waitForTimeout(300);
+await p.click('#wipe'); await p.click('#sheet [data-x=yes]'); await p.waitForTimeout(400);
+const wiped = await count();
+await p.click('[data-route=more]'); await p.click('[data-go=backup]');
+await p.setInputFiles('#imp', path); await p.click('#sheet [data-x=yes]'); await p.waitForTimeout(600);
+console.log({ before, inFile: data.txns.length, wiped, restored: await count(), name: dl.suggestedFilename(), errors });
+await b.close();
